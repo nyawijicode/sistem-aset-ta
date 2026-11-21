@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AssetSerialNumber extends Model
 {
-    protected $fillable = ['asset_id', 'serial_number', 'status', 'asset_in_id', 'asset_out_id'];
+    protected $fillable = ['asset_id', 'serial_number', 'status', 'asset_in_id', 'asset_out_id', 'barang_rusak_id'];
 
     public function asset(): BelongsTo
     {
@@ -22,5 +22,10 @@ class AssetSerialNumber extends Model
     public function assetOut(): BelongsTo
     {
         return $this->belongsTo(AssetOut::class);
+    }
+
+    public function barangRusak(): BelongsTo
+    {
+        return $this->belongsTo(BarangRusak::class);
     }
 }

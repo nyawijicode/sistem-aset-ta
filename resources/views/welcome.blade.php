@@ -567,6 +567,14 @@
                     </div>
                     <div class="module">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <path d="M12 9v4m0 4h.01" />
+                            <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+                        </svg>
+                        <h3>Barang Rusak</h3>
+                        <p>Mencatat aset rusak secara terpisah, lengkap dengan lokasi dan nomor serinya.</p>
+                    </div>
+                    <div class="module">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
                             <circle cx="9" cy="8" r="3.2" />
                             <path d="M2.5 19c.7-3.4 3.3-5.5 6.5-5.5s5.8 2.1 6.5 5.5" />
                             <circle cx="17.5" cy="9" r="2.4" />

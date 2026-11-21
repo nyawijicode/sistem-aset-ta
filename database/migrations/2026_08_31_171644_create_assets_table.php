@@ -10,12 +10,12 @@ return new class extends Migration
     {
         Schema::create('assets', function (Blueprint $table) {
             $table->id();
-            $table->string('code')->unique();          // Kode aset
-            $table->string('name');                     // Nama aset
-            $table->string('category')->nullable();     // Kategori
-            $table->string('unit')->default('unit');    // Satuan
+            $table->string('code')->unique();
+            $table->string('name');
+            $table->string('category')->nullable();
+            $table->string('unit')->default('unit');
             $table->boolean('has_serial_number')->default(false);
-            $table->unsignedInteger('qty')->default(0); // Stok saat ini (auto)
+            $table->unsignedInteger('qty')->default(0);
             $table->text('description')->nullable();
             $table->timestamps();
         });

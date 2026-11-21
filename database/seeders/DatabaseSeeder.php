@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             AssetSeeder::class,
             AssetInSeeder::class,
             AssetOutSeeder::class,
+            BarangRusakSeeder::class,
             StockOpnameSeeder::class,
         ]);
     }

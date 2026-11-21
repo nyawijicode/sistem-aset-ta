@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('asset_id')->constrained()->cascadeOnDelete();
             $table->string('serial_number');
-            $table->enum('status', ['in', 'out'])->default('in'); // in = masih ada, out = sudah keluar
+            $table->enum('status', ['in', 'out'])->default('in');
             $table->foreignId('asset_in_id')->nullable()->constrained('asset_ins')->nullOnDelete();
             $table->foreignId('asset_out_id')->nullable()->constrained('asset_outs')->nullOnDelete();
             $table->timestamps();

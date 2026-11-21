@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignId('asset_id')->constrained()->cascadeOnDelete();
             $table->unsignedInteger('qty');
             $table->date('date');
-            $table->string('recipient')->nullable(); // Penerima / tujuan
+            $table->string('recipient')->nullable();
             $table->text('notes')->nullable();
             $table->foreignId('created_by')->constrained('users');
             $table->timestamps();

@@ -22,6 +22,6 @@ class User extends Authenticatable implements FilamentUser
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return true; // kedua role boleh login ke panel
+        return true;
     }
 }

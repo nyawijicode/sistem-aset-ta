@@ -110,11 +110,16 @@ class AssetOutResource extends Resource
                         return [];
                     }
 
+                    $currentRecordId = request()->route('record');
+
                     return $asset->serialNumbers()
-                        ->where(function ($q) {
+                        ->where(function ($q) use ($currentRecordId) {
                             $q->where('status', 'in');
+
+                            if ($currentRecordId) {
+                                $q->orWhere('asset_out_id', $currentRecordId);
+                            }
                         })
-                        ->orWhere('asset_out_id', request()->route('record')) // tampilkan juga SN yg sudah terpilih saat edit
                         ->pluck('serial_number', 'id');
                 })
 

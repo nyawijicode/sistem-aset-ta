@@ -12,8 +12,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('stock_opname_id')->constrained('stock_opnames')->cascadeOnDelete();
             $table->foreignId('asset_id')->constrained('assets')->cascadeOnDelete();
-            $table->integer('stok_fisik');   // Input dari user
-            $table->integer('stok_sistem');  // Snapshot dari assets.qty saat input
+            $table->integer('stok_fisik');
+            $table->integer('stok_sistem');
             $table->timestamps();
         });
     }

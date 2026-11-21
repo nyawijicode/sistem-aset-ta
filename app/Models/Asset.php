@@ -31,6 +31,11 @@ class Asset extends Model
         return $this->hasMany(AssetOut::class);
     }
 
+    public function barangRusaks(): HasMany
+    {
+        return $this->hasMany(BarangRusak::class);
+    }
+
     public function serialNumbers(): HasMany
     {
         return $this->hasMany(AssetSerialNumber::class);

@@ -12,6 +12,13 @@ class StockOpnameItem extends Model
         'asset_id',
         'stok_fisik',
         'stok_sistem',
+        'selisih',
+    ];
+
+    protected $casts = [
+        'stok_fisik'  => 'integer',
+        'stok_sistem' => 'integer',
+        'selisih'     => 'integer',
     ];
 
     public function stockOpname(): BelongsTo
@@ -22,13 +29,5 @@ class StockOpnameItem extends Model
     public function asset(): BelongsTo
     {
         return $this->belongsTo(Asset::class);
-    }
-
-    /**
-     * Selisih = stok_fisik - stok_sistem (bisa negatif)
-     */
-    public function getSelisihAttribute(): int
-    {
-        return $this->stok_fisik - $this->stok_sistem;
     }
 }

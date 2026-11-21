@@ -290,7 +290,7 @@ php artisan test
 Buka browser, akses `/admin`, masukkan email dan password.
 
 - Role `pimpinan`: akses penuh termasuk menu **Kelola User** dan tombol **Hapus**.
-- Role `admin`: akses ke semua modul operasional (Daftar Aset, Aset Masuk, Aset Keluar, Stock Opname) namun **tidak bisa menghapus** data dan **tidak melihat menu Kelola User**.
+- Role `admin`: akses ke semua modul operasional (Daftar Aset, Aset Masuk, Aset Keluar, Barang Rusak, Stock Opname) namun **tidak bisa menghapus** data dan **tidak melihat menu Kelola User**.
 
 ### 2. Tambah Master Data Aset (Modul: Daftar Aset)
 
@@ -324,7 +324,17 @@ Ketika aset didistribusikan, dipinjam, atau digunakan.
 - **Jika aset ber-Serial Number:** Muncul dropdown multi-pilih **"Pilih Serial Number yang keluar"**. Hanya SN dengan status `in` (tersedia di gudang) yang tampil. Qty dikunci mengikuti jumlah SN yang dipilih.
 - Simpan → **stok aset otomatis berkurang** dan status SN berubah ke `out`.
 
-### 5. Stock Opname (Modul: Stock Opname)
+### 5. Catat Barang Rusak (Modul: Barang Rusak)
+
+Modul ini berdiri sendiri dan mengikuti alur yang sama dengan Aset Keluar, khusus untuk aset yang rusak/tidak layak pakai.
+
+- Klik **"Barang Rusak"** di sidebar → **"Tambah Barang Rusak"**.
+- Pilih Aset (label dropdown juga menampilkan stok saat ini), lalu isi Tanggal Rusak, Lokasi Penyimpanan, dan Jumlah.
+- **Jika aset ber-Serial Number:** pilih SN yang rusak; qty otomatis mengikuti jumlah SN. Hanya SN berstatus `in` yang bisa dipilih, dan statusnya berubah menjadi `rusak`.
+- Simpan → **stok aset otomatis berkurang** (dihandle oleh `BarangRusakObserver`).
+- Contoh: 5 aset masuk → 3 keluar → 2 rusak ⇒ sisa stok 0.
+
+### 6. Stock Opname (Modul: Stock Opname)
 
 Rekonsiliasi fisik gudang dengan data sistem secara berkala.
 
@@ -336,16 +346,17 @@ Rekonsiliasi fisik gudang dengan data sistem secara berkala.
 - Simpan. Selisih (Fisik - Sistem) dihitung otomatis dan ditampilkan di halaman Detail.
 - Data opname tidak mengubah stok sistem — hanya dicatat sebagai laporan audit.
 
-### 6. Cetak Laporan PDF
+### 7. Cetak Laporan PDF
 
 Setiap modul memiliki tombol **"Cetak Laporan"** di header tabel. Filter yang aktif di tabel akan otomatis diterapkan ke laporan PDF.
 
 - **Daftar Aset**: Filter berdasarkan Kategori, status Serial Number, kondisi stok (tersedia/habis).
 - **Aset Masuk**: Filter berdasarkan rentang tanggal, nama aset, supplier.
 - **Aset Keluar**: Filter berdasarkan rentang tanggal, nama aset, penerima.
-- **Stock Opname**: Tombol cetak per baris di tabel, menghasilkan laporan opname spesifik.
+- **Barang Rusak**: Filter berdasarkan rentang tanggal, nama aset, lokasi.
+- **Stock Opname**: Filter rentang tanggal, aset, dan status selisih; tombol **Cetak Laporan** di header menghasilkan rekap item sesuai filter, sedangkan tombol **Cetak** per baris menghasilkan laporan opname spesifik.
 
-### 7. Kelola User (Modul: Kelola User — Khusus Pimpinan)
+### 8. Kelola User (Modul: Kelola User — Khusus Pimpinan)
 
 - Hanya terlihat dan bisa diakses oleh user dengan `role = 'pimpinan'`.
 - Bisa menambah, edit, dan hapus user.
@@ -392,6 +403,8 @@ Laporan diimplementasikan menggunakan **DomPDF** (`barryvdh/laravel-dompdf`) den
 | `/laporan/aset`              | `laporan.asset`        | Laporan daftar semua aset       |
 | `/laporan/aset-masuk`        | `laporan.asset-in`     | Laporan transaksi barang masuk  |
 | `/laporan/aset-keluar`       | `laporan.asset-out`    | Laporan transaksi barang keluar |
+| `/laporan/barang-rusak`      | `laporan.barang-rusak` | Laporan transaksi barang rusak  |
+| `/laporan/stock-opname-rekap` | `laporan.stock-opname-rekap` | Rekap item opname sesuai filter |
 | `/laporan/stock-opname/{id}` | `laporan.stock-opname` | Laporan stock opname per sesi   |
 
 Semua route laporan dilindungi middleware `auth` — hanya user yang sudah login yang bisa mengakses.
@@ -420,11 +433,17 @@ asset_outs
   ├─ asset_id (FK → assets.id, CASCADE DELETE)
   └─ created_by (FK → users.id)
 
+barang_rusaks
+  └─ id (PK)
+  ├─ asset_id (FK → assets.id, CASCADE DELETE)
+  └─ created_by (FK → users.id)
+
 asset_serial_numbers
   └─ id (PK)
   ├─ asset_id (FK → assets.id, CASCADE DELETE)
   ├─ asset_in_id (FK → asset_ins.id, SET NULL)
   ├─ asset_out_id (FK → asset_outs.id, SET NULL)
+  ├─ barang_rusak_id (FK → barang_rusaks.id, SET NULL)
   └─ UNIQUE(asset_id, serial_number)
 
 stock_opnames
@@ -528,7 +547,27 @@ Mencatat setiap transaksi distribusi / pengeluaran aset (barang keluar).
 
 ---
 
-### Tabel 5: `asset_serial_numbers`
+### Tabel 5: `barang_rusaks`
+
+Mencatat setiap transaksi barang rusak. Strukturnya mirror `asset_outs`, tetapi berdiri sendiri dengan tabel dan menu tersendiri.
+
+| Kolom        | Tipe Data       | Constraint                              | Keterangan                             |
+| ------------ | --------------- | --------------------------------------- | -------------------------------------- |
+| `id`         | BIGINT UNSIGNED | **PRIMARY KEY**, AUTO INCREMENT         | —                                      |
+| `asset_id`   | BIGINT UNSIGNED | NOT NULL, **FOREIGN KEY** → `assets.id` | Aset yang rusak. `CASCADE DELETE`      |
+| `qty`        | INT UNSIGNED    | NOT NULL                                | Jumlah unit rusak                      |
+| `date`       | DATE            | NOT NULL                                | Tanggal kejadian rusak                 |
+| `location`   | VARCHAR(255)    | NULLABLE                                | Lokasi penyimpanan barang rusak        |
+| `notes`      | TEXT            | NULLABLE                                | Catatan tambahan                       |
+| `created_by` | BIGINT UNSIGNED | NOT NULL, **FOREIGN KEY** → `users.id`  | ID user yang menginput (audit trail)   |
+| `created_at` | TIMESTAMP       | NULLABLE                                | —                                      |
+| `updated_at` | TIMESTAMP       | NULLABLE                                | —                                      |
+
+Index: `date`, `location`. Stok berkurang otomatis lewat `BarangRusakObserver`.
+
+---
+
+### Tabel 6: `asset_serial_numbers`
 
 Pelacakan level unit individual untuk aset yang `has_serial_number = true`. Setiap baris mewakili satu unit fisik dengan identitas unik.
 
@@ -537,9 +576,10 @@ Pelacakan level unit individual untuk aset yang `has_serial_number = true`. Seti
 | `id`            | BIGINT UNSIGNED   | **PRIMARY KEY**, AUTO INCREMENT             | —                                                                                   |
 | `asset_id`      | BIGINT UNSIGNED   | NOT NULL, **FOREIGN KEY** → `assets.id`     | Aset mana yang dimiliki SN ini. `CASCADE DELETE`                                    |
 | `serial_number` | VARCHAR(255)      | NOT NULL                                    | Nomor seri fisik dari pabrikan/penyedia                                             |
-| `status`        | ENUM('in', 'out') | NOT NULL, DEFAULT `'in'`                    | Status unit saat ini. `'in'` = ada di gudang/tersedia. `'out'` = sedang dikeluarkan |
+| `status`        | ENUM('in', 'out', 'rusak') | NOT NULL, DEFAULT `'in'`           | Status unit saat ini. `'in'` = tersedia, `'out'` = dikeluarkan, `'rusak'` = barang rusak |
 | `asset_in_id`   | BIGINT UNSIGNED   | NULLABLE, **FOREIGN KEY** → `asset_ins.id`  | Referensi transaksi masuk yang memasukkan SN ini. `SET NULL` on delete              |
 | `asset_out_id`  | BIGINT UNSIGNED   | NULLABLE, **FOREIGN KEY** → `asset_outs.id` | Referensi transaksi keluar yang mengeluarkan SN ini. `SET NULL` on delete           |
+| `barang_rusak_id` | BIGINT UNSIGNED | NULLABLE, **FOREIGN KEY** → `barang_rusaks.id` | Referensi transaksi barang rusak. `SET NULL` on delete                            |
 | `created_at`    | TIMESTAMP         | NULLABLE                                    | —                                                                                   |
 | `updated_at`    | TIMESTAMP         | NULLABLE                                    | —                                                                                   |
 
@@ -554,7 +594,7 @@ Jika sebuah transaksi keluar dihapus, `asset_out_id` di semua SN yang terkait di
 
 ---
 
-### Tabel 6: `stock_opnames`
+### Tabel 7: `stock_opnames`
 
 Header / kepala dokumen dari setiap sesi pemeriksaan stok fisik.
 
@@ -569,7 +609,7 @@ Header / kepala dokumen dari setiap sesi pemeriksaan stok fisik.
 
 ---
 
-### Tabel 7: `stock_opname_items`
+### Tabel 8: `stock_opname_items`
 
 Detail per aset dalam satu sesi opname. Setiap baris adalah satu aset yang diperiksa pada sesi tersebut.
 
@@ -830,6 +870,26 @@ Urutan Navigasi: 3
 
 ---
 
+### `BarangRusakResource` — Barang Rusak
+
+```
+File: app/Filament/Resources/BarangRusakResource.php
+Model: BarangRusak | URL: /aset/barang-rusak
+Urutan Navigasi: 4
+```
+
+```
+app/Filament/Resources/BarangRusakResource/Pages/
+├── ListBarangRusaks.php
+├── CreateBarangRusak.php   — validasi qty/SN, created_by, SN -> status 'rusak'
+├── EditBarangRusak.php     — asset dikunci, SN dilepas lalu diset ulang
+└── ViewBarangRusak.php
+```
+
+Alur, form, filter, dan tombol cetak laporan mengikuti `AssetOutResource`. Perbedaan utama: kolom `location` menggantikan `recipient`, warna badge `warning`, status SN `rusak`, dan route laporan `laporan.barang-rusak`.
+
+---
+
 ### `StockOpnameResource` — Stock Opname
 
 ```
@@ -865,9 +925,19 @@ Urutan Navigasi: 4
 
 **Infolist `infolist()` — Menampilkan Selisih:**
 
-- Mengakses `$item->selisih` (accessor virtual di Model).
+- Mengakses `$item->selisih` (kolom tersimpan, dihitung `StockOpnameItemObserver`).
 - Warna badge dinamis: hijau (selisih = 0, sesuai), kuning (selisih positif, fisik lebih banyak), merah (selisih negatif, fisik kurang — potensi kehilangan aset).
 - Format: `+3` atau `-2` untuk kejelasan visual.
+
+**Filter Tabel `table()`:**
+
+| Filter            | Kolom/Relasi                              | Keterangan                                      |
+| ----------------- | ----------------------------------------- | ----------------------------------------------- |
+| Rentang Tanggal   | `tanggal` (`date_from`, `date_to`)        | Filter opname dalam rentang tanggal             |
+| Aset              | `whereHas('items', asset_id)`             | Opname yang memuat aset tertentu                |
+| Status Selisih    | `whereHas` / `whereDoesntHave('items')`   | "Ada Selisih" atau "Sesuai (Tanpa Selisih)"     |
+
+Filter ditampilkan di atas tabel (`FiltersLayout::AboveContent`) dan diteruskan ke tombol **Cetak Laporan** di header → route `laporan.stock-opname-rekap`.
 
 **Action Cetak per Baris:**
 
@@ -946,6 +1016,8 @@ Semua route laporan memerlukan user login (`middleware auth`). Filament otomatis
 | `/laporan/aset`              | `?category=&has_serial_number=&stok=`       | Query `assets` dengan filter opsional. View: `laporan/asset.blade.php`                   |
 | `/laporan/aset-masuk`        | `?date_from=&date_to=&asset_id=&supplier=`  | Query `asset_ins` dengan eager loading relasi. View: `laporan/asset-in.blade.php`        |
 | `/laporan/aset-keluar`       | `?date_from=&date_to=&asset_id=&recipient=` | Query `asset_outs` dengan eager loading relasi. View: `laporan/asset-out.blade.php`      |
+| `/laporan/barang-rusak`      | `?date_from=&date_to=&asset_id=&location=` | Query `barang_rusaks` dengan eager loading relasi. View: `laporan/barang-rusak.blade.php` |
+| `/laporan/stock-opname-rekap` | `?date_from=&date_to=&asset_id=&selisih=` | Query item opname (join `stock_opnames`) sesuai filter. View: `laporan/stock-opname-rekap.blade.php` |
 | `/laporan/stock-opname/{id}` | `id` di path — ID sesi opname               | Query opname beserta `items.asset` dan `creator`. View: `laporan/stock-opname.blade.php` |
 
 ---

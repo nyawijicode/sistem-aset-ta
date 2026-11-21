@@ -4,7 +4,9 @@ use Illuminate\Support\Facades\Route;
 use App\Models\Asset;
 use App\Models\AssetIn;
 use App\Models\AssetOut;
+use App\Models\BarangRusak;
 use App\Models\StockOpname;
+use App\Models\StockOpnameItem;
 use Illuminate\Database\Eloquent\Builder;
 
 Route::get('/', function () {
@@ -115,7 +117,89 @@ Route::middleware(['auth'])->group(function () {
         ]);
     })->name('laporan.asset-out');
 
-    // Laporan Stock Opname
+    // Laporan Barang Rusak
+    Route::get('/laporan/barang-rusak', function () {
+        $query = BarangRusak::with(['asset', 'creator', 'serialNumbers'])->latest('date');
+
+        if (request('date_from')) {
+            $query->whereDate('date', '>=', request('date_from'));
+        }
+        if (request('date_to')) {
+            $query->whereDate('date', '<=', request('date_to'));
+        }
+        if (request('asset_id')) {
+            $query->where('asset_id', request('asset_id'));
+        }
+        if (request('location')) {
+            $query->where('location', request('location'));
+        }
+
+        $filters = [
+            'date_from' => request('date_from'),
+            'date_to'   => request('date_to'),
+            'asset_id'  => request('asset_id'),
+            'location'  => request('location'),
+        ];
+
+        $assetLabel = null;
+        if (request('asset_id')) {
+            $asset = Asset::find(request('asset_id'));
+            $assetLabel = $asset ? "{$asset->code} — {$asset->name}" : null;
+        }
+
+        return view('laporan.barang-rusak', [
+            'data'       => $query->get(),
+            'filters'    => $filters,
+            'assetLabel' => $assetLabel,
+        ]);
+    })->name('laporan.barang-rusak');
+
+    // Laporan Rekap Stock Opname (mengikuti filter aktif)
+    Route::get('/laporan/stock-opname-rekap', function () {
+        $query = StockOpnameItem::query()
+            ->select('stock_opname_items.*')
+            ->join('stock_opnames', 'stock_opnames.id', '=', 'stock_opname_items.stock_opname_id')
+            ->with(['stockOpname.creator', 'asset'])
+            ->orderByDesc('stock_opnames.tanggal')
+            ->orderByDesc('stock_opnames.id');
+
+        if (request('date_from')) {
+            $query->whereDate('stock_opnames.tanggal', '>=', request('date_from'));
+        }
+        if (request('date_to')) {
+            $query->whereDate('stock_opnames.tanggal', '<=', request('date_to'));
+        }
+        if (request('asset_id')) {
+            $query->where('stock_opname_items.asset_id', request('asset_id'));
+        }
+        if (request('selisih') === 'ada') {
+            $query->where('stock_opname_items.selisih', '!=', 0);
+        }
+        if (request('selisih') === 'sesuai') {
+            $query->where('stock_opname_items.selisih', 0);
+        }
+
+        $filters = [
+            'date_from' => request('date_from'),
+            'date_to'   => request('date_to'),
+            'asset_id'  => request('asset_id'),
+            'selisih'   => request('selisih'),
+        ];
+
+        $assetLabel = null;
+        if (request('asset_id')) {
+            $asset = Asset::find(request('asset_id'));
+            $assetLabel = $asset ? "{$asset->code} — {$asset->name}" : null;
+        }
+
+        return view('laporan.stock-opname-rekap', [
+            'data'       => $query->get(),
+            'filters'    => $filters,
+            'assetLabel' => $assetLabel,
+        ]);
+    })->name('laporan.stock-opname-rekap');
+
+    // Laporan Stock Opname per sesi
     Route::get('/laporan/stock-opname/{id}', function ($id) {
         $opname = StockOpname::with(['items.asset', 'creator'])->findOrFail($id);
         return view('laporan.stock-opname', compact('opname'));
