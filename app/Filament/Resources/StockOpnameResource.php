@@ -71,8 +71,13 @@ class StockOpnameResource extends Resource
                                 ->badge()
                                 ->color(fn($state) => $state < 0 ? 'danger' : ($state > 0 ? 'warning' : 'success'))
                                 ->formatStateUsing(fn($state) => ($state > 0 ? '+' : '') . $state),
+                            Infolists\Components\TextEntry::make('status')
+                                ->label('Status')
+                                ->badge()
+                                ->getStateUsing(fn($record) => $record->selisih == 0 ? 'Sesuai' : 'Tidak Sesuai')
+                                ->color(fn(string $state): string => $state === 'Sesuai' ? 'success' : 'danger'),
                         ])
-                        ->columns(5),
+                        ->columns(6),
                 ]),
         ]);
     }
@@ -149,6 +154,11 @@ class StockOpnameResource extends Resource
                     ->label('Keterangan')
                     ->limit(50)
                     ->placeholder('-'),
+                Tables\Columns\TextColumn::make('status')
+                    ->label('Status')
+                    ->badge()
+                    ->getStateUsing(fn(StockOpname $record) => $record->items()->where('selisih', '!=', 0)->exists() ? 'Tidak Sesuai' : 'Sesuai')
+                    ->color(fn(string $state): string => $state === 'Sesuai' ? 'success' : 'danger'),
                 Tables\Columns\TextColumn::make('creator.name')
                     ->label('Dibuat Oleh'),
                 Tables\Columns\TextColumn::make('created_at')
@@ -242,7 +252,8 @@ class StockOpnameResource extends Resource
             ->defaultSort('tanggal', 'desc')
             ->actions([
                 Tables\Actions\ViewAction::make()->label('Lihat'),
-                Tables\Actions\EditAction::make(),
+                Tables\Actions\EditAction::make()
+                    ->visible(fn() => auth()->user()->isPimpinan()),
                 Tables\Actions\Action::make('cetak')
                     ->label('Cetak')
                     ->icon('heroicon-o-printer')
@@ -268,6 +279,11 @@ class StockOpnameResource extends Resource
             'edit'   => Pages\EditStockOpname::route('/{record}/edit'),
             'view'   => Pages\ViewStockOpname::route('/{record}'),
         ];
+    }
+
+    public static function canEdit($record): bool
+    {
+        return auth()->user()->isPimpinan();
     }
 
     public static function canDelete($record): bool

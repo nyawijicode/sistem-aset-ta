@@ -14,7 +14,8 @@ class ViewStockOpname extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            Actions\EditAction::make(),
+            Actions\EditAction::make()
+                ->visible(fn() => auth()->user()->isPimpinan()),
             Actions\Action::make('cetak')
                 ->label('Cetak Laporan')
                 ->icon('heroicon-o-printer')

@@ -276,7 +276,8 @@ class AssetInResource extends Resource
             ])
             ->actions([
                 Tables\Actions\ViewAction::make()->label('Lihat'),
-                Tables\Actions\EditAction::make(),
+                Tables\Actions\EditAction::make()
+                    ->visible(fn() => auth()->user()->isPimpinan()),
                 Tables\Actions\DeleteAction::make()
                     ->visible(fn() => auth()->user()->isPimpinan()),
             ])
@@ -296,6 +297,11 @@ class AssetInResource extends Resource
             'edit' => Pages\EditAssetIn::route('/{record}/edit'),
             'view' => Pages\ViewAssetIn::route('/{record}'),
         ];
+    }
+
+    public static function canEdit($record): bool
+    {
+        return auth()->user()->isPimpinan();
     }
 
     public static function canDelete($record): bool
